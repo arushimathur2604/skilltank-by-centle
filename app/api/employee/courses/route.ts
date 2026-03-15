@@ -5,8 +5,17 @@ import { getSession } from '@/lib/auth';
 export async function GET(req: Request) {
   try {
     const session = await getSession();
-    if (!session || session.role !== 'employee') {
+    const normalizedRole = session.role?.toUpperCase();
+    if (!session || (normalizedRole !== 'EMPLOYEE' && normalizedRole !== 'ADMIN')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const targetUserId = searchParams.get('userId') || session.id;
+
+    // Security: Only admins or the user themselves can view their courses
+    if (session.role?.toUpperCase() !== 'ADMIN' && session.id !== targetUserId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // Fetch all courses
@@ -18,9 +27,9 @@ export async function GET(req: Request) {
       }
     });
 
-    // Fetch user's enrollments
+    // Fetch target user's enrollments
     const userEnrollments = await prisma.userCourse.findMany({
-      where: { userId: session.id }
+      where: { userId: targetUserId }
     });
 
     // Combine them

@@ -46,6 +46,7 @@ function EmployeeDashboardContent() {
   const [activeView, setActiveView] = useState<'courses' | 'journey'>('courses');
 
   useEffect(() => {
+    setSelectedCourseId(null);
     async function fetchData() {
       const emp = employeeId ? await getEmployee(employeeId) : await getCurrentEmployee();
       const allTasks = await getTasks();
@@ -83,7 +84,7 @@ function EmployeeDashboardContent() {
       }
 
       try {
-        const coursesRes = await fetch('/api/employee/courses');
+        const coursesRes = await fetch(`/api/employee/courses${emp ? `?userId=${emp.id}` : ''}`);
         if (coursesRes.ok) {
           const coursesData = await coursesRes.json();
           setCourses(coursesData);
