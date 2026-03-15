@@ -44,6 +44,7 @@ function EmployeeDashboardContent() {
   const [courses, setCourses] = useState<any[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'courses' | 'journey'>('courses');
+  const [readingTask, setReadingTask] = useState<Task | null>(null);
 
   useEffect(() => {
     setSelectedCourseId(null);
@@ -764,8 +765,20 @@ function EmployeeDashboardContent() {
                                  </Button>
                                )}
                                {task.type === 'text' && (
-                                 <div className="w-full text-sm text-gray-800 dark:text-gray-200 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 shadow-inner italic">
-                                   &quot;{task.content}&quot;
+                                 <div className="w-full flex flex-col gap-3">
+                                   <div className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 italic">
+                                     &quot;{task.content}&quot;
+                                   </div>
+                                   <Button 
+                                     variant="outline" 
+                                     size="sm" 
+                                     onClick={() => setReadingTask(task)}
+                                     className="w-fit h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl"
+                                   >
+                                     <BookOpen className="w-4 h-4" />
+                                     Read Full Content
+                                     <ArrowUpRight className="w-4 h-4" />
+                                   </Button>
                                  </div>
                                )}
                                <div className="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
@@ -827,6 +840,55 @@ function EmployeeDashboardContent() {
         </div>
         </div>
       </main>
+      
+      {/* Text Reader Progress Modal */}
+      <Dialog.Root open={!!readingTask} onOpenChange={(open) => !open && setReadingTask(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-[50%] top-[50%] max-h-[85vh] w-[90vw] max-w-[800px] translate-x-[-50%] translate-y-[-50%] rounded-[16px] bg-white dark:bg-gray-900 p-0 shadow-2xl focus:outline-none z-50 flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] overflow-hidden border border-gray-100 dark:border-gray-800">
+            {readingTask && (
+              <>
+                <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-pwc-orange/10 p-2.5 rounded-xl">
+                      <BookOpen className="w-6 h-6 text-pwc-orange" />
+                    </div>
+                    <div>
+                      <Dialog.Title className="text-xl font-bold text-gray-900 dark:text-gray-50">{readingTask.title}</Dialog.Title>
+                      <Dialog.Description className="text-xs text-gray-500 dark:text-gray-400">Knowledge Material</Dialog.Description>
+                    </div>
+                  </div>
+                  <Dialog.Close asChild>
+                    <Button variant="ghost" size="icon" className="rounded-full hover:bg-gray-200 dark:hover:bg-gray-800">
+                      <X className="w-5 h-5" />
+                    </Button>
+                  </Dialog.Close>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto p-8 md:p-12 custom-scrollbar">
+                  <div className="max-w-[100%] prose dark:prose-invert prose-orange">
+                    <div className="text-gray-800 dark:text-gray-200 text-lg leading-relaxed whitespace-pre-wrap font-sans">
+                      {readingTask.content}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex justify-between items-center">
+                   <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium bg-white dark:bg-gray-900 px-3 py-1.5 rounded-full border border-gray-100 dark:border-gray-800">
+                     <Clock className="w-3.5 h-3.5 text-pwc-orange" />
+                     Est. reading time: {readingTask.estimatedTime}
+                   </div>
+                   <Dialog.Close asChild>
+                     <Button className="bg-pwc-orange hover:bg-pwc-orange/90 text-white font-bold px-8 rounded-xl shadow-lg shadow-pwc-orange/20">
+                       Done Reading
+                     </Button>
+                   </Dialog.Close>
+                </div>
+              </>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Announcements Modal */}
       <Dialog.Root open={showAnnouncements} onOpenChange={setShowAnnouncements}>
