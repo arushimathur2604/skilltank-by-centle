@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { AlertCircle, CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp } from 'lucide-react';
+import { CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
@@ -740,19 +740,8 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
                       {task.type}
                     </div>
                     <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-gray-900 dark:text-gray-50">{task.title}</h4>
-                        {task.content.includes('example.com') && (
-                          <div className="flex items-center text-[10px] font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-1.5 py-0.5 rounded border border-red-100 dark:border-red-900/30 gap-1 animate-pulse">
-                            <AlertCircle className="w-3 h-3" />
-                            PLACEHOLDER LINK
-                          </div>
-                        )}
-                      </div>
+                      <h4 className="font-medium text-gray-900 dark:text-gray-50">{task.title}</h4>
                       <p className="text-sm text-gray-500 dark:text-gray-400">{task.description}</p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-gray-400 truncate max-w-[200px] bg-gray-50 dark:bg-gray-800 px-1 rounded">{task.content}</span>
-                      </div>
                     </div>
                     <div className="text-xs text-gray-400 whitespace-nowrap flex items-center gap-2">
                       {task.estimatedTime}
