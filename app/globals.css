@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-pwc-orange: #D04A02;
+  --color-pwc-rose: #E0301E;
+  --color-pwc-yellow: #FFB600;
+  --color-pwc-grey: #2D2D2D;
+  --color-pwc-light-grey: #F2F2F2;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #2D2D2D;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans), sans-serif;
+}
+
+/* Ensure all buttons and links globally use pointer and feel interactive */
+@layer base {
+  button, 
+  [role="button"],
+  a {
+    cursor: pointer;
+  }
+
+  button:not(:disabled):active,
+  a:active {
+    transform: scale(0.98);
+    transition: transform 0.1s ease;
+  }
+}

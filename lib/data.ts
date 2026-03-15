@@ -1,0 +1,152 @@
+
+export type TaskType = 'link' | 'pdf' | 'video' | 'text';
+
+export interface Task {
+  id: string;
+  day: number;
+  title: string;
+  description: string;
+  type: TaskType;
+  content: string; // URL or text content
+  estimatedTime: string; // e.g., "15 mins"
+  courseId?: string;
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  description?: string;
+  _count?: {
+    tasks: number;
+    userCourses: number;
+  };
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  startDate: string; // ISO date string
+  completedTasks: string[]; // Array of task IDs
+  assignedCourseIds?: string[]; // Array of course IDs
+  avatar?: string;
+  mobileNumber?: string;
+  department?: string;
+  address?: string;
+  bio?: string;
+}
+
+export const getTasks = async (): Promise<Task[]> => {
+  const res = await fetch('/api/tasks');
+  if (!res.ok) return [];
+  return res.json();
+};
+
+export const getEmployee = async (id: string): Promise<Employee | undefined> => {
+  const res = await fetch(`/api/user?id=${id}`);
+  if (!res.ok) return undefined;
+  return res.json();
+};
+
+export const getCurrentEmployee = async (): Promise<Employee | undefined> => {
+  const res = await fetch('/api/employee/me');
+  if (!res.ok) return undefined;
+  return res.json();
+};
+
+export const getAllEmployees = async (): Promise<Employee[]> => {
+  const res = await fetch('/api/employees');
+  if (!res.ok) return [];
+  return res.json();
+};
+
+export const toggleTaskCompletion = async (employeeId: string, taskId: string) => {
+  // We need to know the current state to toggle, but for the API we just send the desired state.
+  // However, the UI handles the optimistic state.
+  // Let's assume the UI sends the *new* state (completed: true/false).
+  // But the current signature is just (employeeId, taskId).
+  // We'll modify the signature in the usage or here.
+  // For now, let's fetch the user to check status, then toggle.
+  // Ideally, the UI should pass the 'completed' boolean.
+  
+  const employee = await getEmployee(employeeId);
+  if (!employee) return;
+  
+  const isCompleted = employee.completedTasks.includes(taskId);
+  
+  await fetch('/api/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ taskId, completed: !isCompleted }),
+  });
+  
+  return;
+};
+
+export const addTask = async (task: Omit<Task, 'id'>) => {
+  const res = await fetch('/api/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(task),
+  });
+  return res.json();
+};
+
+export const updateTask = async (task: Task) => {
+  const res = await fetch('/api/tasks', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(task),
+  });
+  return res.json();
+};
+
+export const deleteTask = async (id: string) => {
+  await fetch(`/api/tasks?id=${id}`, { method: 'DELETE' });
+};
+
+export const addEmployee = async (employee: Omit<Employee, 'id' | 'completedTasks'>) => {
+  const res = await fetch('/api/employees', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(employee),
+  });
+  return res.json();
+};
+
+export const deleteEmployee = async (id: string) => {
+  await fetch(`/api/employees?id=${id}`, { method: 'DELETE' });
+};
+
+export const updateEmployeeProfile = async (
+  id: string, 
+  name: string, 
+  avatar?: string,
+  mobileNumber?: string,
+  department?: string,
+  address?: string,
+  bio?: string
+) => {
+  const res = await fetch('/api/user', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, name, avatar, mobileNumber, department, address, bio }),
+  });
+  return res.json();
+};
+
+export const getCourses = async (): Promise<Course[]> => {
+  const res = await fetch('/api/courses');
+  if (!res.ok) return [];
+  return res.json();
+};
+
+export const assignCourse = async (userId: string, courseId: string) => {
+  const res = await fetch('/api/admin/assign-course', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId, courseId }),
+  });
+  return res.json();
+};

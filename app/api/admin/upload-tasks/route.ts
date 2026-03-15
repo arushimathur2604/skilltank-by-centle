@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
+import * as XLSX from 'xlsx';
+
+export async function POST(req: Request) {
+  try {
+    const formData = await req.formData();
+    const file = formData.get('file') as File;
+    if (!file) {
+      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
+    }
+
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+    if (jsonData.length === 0) {
+      return NextResponse.json({ error: 'Excel file is empty' }, { status: 400 });
+    }
+
+    // Fetch all courses to map names
+    const courses = await prisma.course.findMany();
+    const courseMap = new Map(courses.map(c => [c.title.toLowerCase().trim(), c.id]));
+
+    let createdCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const row of jsonData as any[]) {
+      const day = parseInt(row['Day Number']);
+      const courseNameRaw = row['Course Assignment']?.toString() || '';
+      const courseName = courseNameRaw.trim().toLowerCase();
+      const title = row['Title']?.toString().trim();
+      const type = row['Type']?.toString().trim().toLowerCase() || 'link';
+      const description = row['Description']?.toString().trim() || '';
+      const content = row['Content/URL']?.toString().trim() || '';
+      const estimatedTime = row['Est. Time']?.toString().trim() || '';
+
+      if (isNaN(day) || !courseName || !title) {
+        errors.push(`Invalid data in row: ${JSON.stringify(row)}`);
+        continue;
+      }
+
+      const courseId = courseMap.get(courseName);
+      if (!courseId) {
+        errors.push(`Course not found: "${courseNameRaw}"`);
+        continue;
+      }
+
+      // Check for duplicate
+      const duplicate = await prisma.task.findFirst({
+        where: {
+          courseId,
+          day,
+          title
+        }
+      });
+
+      if (duplicate) {
+        skippedCount++;
+        continue;
+      }
+
+      await prisma.task.create({
+        data: {
+          day,
+          title,
+          description,
+          type,
+          content,
+          estimatedTime,
+          courseId
+        }
+      });
+      createdCount++;
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      createdCount, 
+      skippedCount,
+      errorLog: errors.length > 0 ? errors : undefined
+    });
+  } catch (error) {
+    console.error('Upload error:', error);
+    return NextResponse.json({ error: 'Failed to process file' }, { status: 500 });
+  }
+}
