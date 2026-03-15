@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
