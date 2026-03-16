@@ -1,5 +1,5 @@
 
-export type TaskType = 'link' | 'pdf' | 'video' | 'text';
+export type TaskType = 'link' | 'pdf' | 'video' | 'text' | 'quiz';
 
 export interface Task {
   id: string;
@@ -28,7 +28,8 @@ export interface Employee {
   email: string;
   role: string;
   startDate: string; // ISO date string
-  completedTasks: string[]; // Array of task IDs
+  completedTasks: string[]; // Array of task IDs (kept for backward compatibility)
+  completions?: { taskId: string, completedAt: string }[];
   assignedCourseIds?: string[]; // Array of course IDs
   avatar?: string;
   mobileNumber?: string;
@@ -40,6 +41,12 @@ export interface Employee {
 export const getTasks = async (): Promise<Task[]> => {
   const res = await fetch('/api/tasks');
   if (!res.ok) return [];
+  return res.json();
+};
+
+export const getTaskById = async (id: string): Promise<Task | null> => {
+  const res = await fetch(`/api/tasks/${id}`);
+  if (!res.ok) return null;
   return res.json();
 };
 

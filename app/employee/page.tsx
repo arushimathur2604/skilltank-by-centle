@@ -21,6 +21,7 @@ import { HelpCenter } from '@/components/help-center';
 import { Day1Welcome } from '@/components/day1-welcome';
 import { StreakCalendar } from '@/components/streak-calendar';
 import { Chatbot } from '@/components/chatbot';
+import ReactMarkdown from 'react-markdown';
 
 function EmployeeDashboardContent() {
   const router = useRouter();
@@ -37,14 +38,13 @@ function EmployeeDashboardContent() {
   const [historyData, setHistoryData] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [showAnnouncements, setShowAnnouncements] = useState(false);
-  const [taskFilter, setTaskFilter] = useState<'day' | 'all' | 'pending' | 'completed' | 'locked'>('day');
+  const [taskFilter, setTaskFilter] = useState<'day' | 'pending' | 'completed' | 'locked'>('day');
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [showBookmarks, setShowBookmarks] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [courses, setCourses] = useState<any[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'courses' | 'journey'>('courses');
-  const [readingTask, setReadingTask] = useState<Task | null>(null);
 
   useEffect(() => {
     setSelectedCourseId(null);
@@ -265,8 +265,6 @@ function EmployeeDashboardContent() {
   let displayTasks = [];
   if (taskFilter === 'day') {
     displayTasks = tasksByDay[selectedDay] || [];
-  } else if (taskFilter === 'all') {
-    displayTasks = filteredTasks;
   } else {
     displayTasks = filteredTasks.filter(task => {
       const isCompleted = employee.completedTasks.includes(task.id);
@@ -498,7 +496,7 @@ function EmployeeDashboardContent() {
               {/* Existing journey tasks rendering logic */}
               {!showHistory && (
                 <div className="flex items-center gap-2 mb-4 bg-white dark:bg-gray-900 p-1.5 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-x-auto hide-scrollbar w-fit">
-                  {(['day', 'all', 'pending', 'completed', 'locked'] as const).map(filter => (
+                  {(['day', 'pending', 'completed', 'locked'] as const).map(filter => (
                     <button
                       key={filter}
                       onClick={() => setTaskFilter(filter)}
@@ -642,15 +640,28 @@ function EmployeeDashboardContent() {
                                    </a>
                                  </Button>
                                )}
-                               {task.type === 'text' && (
-                                 <div className="w-full text-sm text-gray-800 dark:text-gray-200 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 shadow-inner italic">
-                                   &quot;{task.content}&quot;
-                                 </div>
+                               {task.type === 'pdf' && (
+                                 <Button
+                                   variant="outline"
+                                   size="sm"
+                                   onClick={() => router.push(`/employee/read/${task.id}`)}
+                                   className="h-9 gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 font-bold rounded-xl shadow-sm"
+                                 >
+                                   <FileText className="w-4 h-4" />
+                                   Open Document Reader
+                                 </Button>
                                )}
-                               <div className="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
-                                 <Clock className="w-3.5 h-3.5" />
-                                 Est. time: {task.estimatedTime}
-                               </div>
+                               {task.type === 'text' && (
+                                 <Button
+                                   variant="outline"
+                                   size="sm"
+                                   onClick={() => router.push(`/employee/read/${task.id}`)}
+                                   className="w-fit h-9 gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 font-bold rounded-xl shadow-sm"
+                                 >
+                                   <BookOpen className="w-4 h-4" />
+                                   Click to Read Content
+                                 </Button>
+                               )}
                             </div>
                           </div>
 
@@ -682,8 +693,8 @@ function EmployeeDashboardContent() {
               <AnimatePresence mode="popLayout">
                 {displayTasks.map((task, index) => {
                   const isCompleted = employee.completedTasks.includes(task.id);
-                  
-                  return (
+                  const isLocked = task.day > currentDayNumber;
+                  const card = (
                     <motion.div
                       key={task.id}
                       initial={{ opacity: 0, y: 20 }}
@@ -691,11 +702,20 @@ function EmployeeDashboardContent() {
                       transition={{ delay: index * 0.1 }}
                     >
                       <Card className={cn(
-                        "transition-all duration-300 border-l-4 overflow-hidden shadow-sm hover:shadow-md",
-                        isCompleted ? "border-l-pwc-orange bg-gray-50/50 dark:bg-gray-950/30" : "border-l-gray-200 dark:border-l-gray-800"
+                        "transition-all duration-300 border-l-4 overflow-hidden shadow-sm hover:shadow-md relative",
+                        isCompleted ? "border-l-pwc-orange bg-gray-50/50 dark:bg-gray-950/30" : "border-l-gray-200 dark:border-l-gray-800",
+                        isLocked && "blur-[2.5px] pointer-events-none opacity-60 grayscale-[0.8] select-none"
                       )}>
+                        {isLocked && (
+                          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/10 dark:bg-black/10">
+                            <div className="bg-white/80 dark:bg-gray-900/80 px-4 py-2 rounded-full shadow-lg border border-gray-200 dark:border-gray-800 flex items-center gap-2">
+                              <Lock className="w-4 h-4 text-gray-500" />
+                              <span className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Locked until Day {task.day}</span>
+                            </div>
+                          </div>
+                        )}
                         <CardContent className="p-6">
-                          {/* Top Section */}
+                          {/* Top */}
                           <div className="flex justify-between items-start mb-6">
                             <div className="flex items-center gap-4">
                               <div className={cn(
@@ -711,108 +731,120 @@ function EmployeeDashboardContent() {
                                 <div className="flex items-center gap-2">
                                   <h3 className={cn("text-xl font-bold tracking-tight", isCompleted ? "text-gray-500 line-through" : "text-gray-900 dark:text-gray-50")}>
                                     {task.title}
-                                  </h3>
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); handleToggleBookmark(task.id); }}
-                                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors flex-shrink-0"
-                                    title={bookmarks.includes(task.id) ? "Remove from Saved" : "Save for Later"}
+                                </h3>
+                                <div className="flex items-center gap-2">
+                                  {taskFilter !== "day" && (
+                                    <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wider h-5">Day {task.day}</Badge>
+                                  )}
+                                  {(() => {
+                                    const status = getTaskDeadlineStatus(task.day, isCompleted);
+                                    if (status === null) return <Badge variant="outline" className="text-gray-500 dark:text-gray-400 gap-1.5 px-3 py-1 font-medium"><CheckCircle2 className="w-3.5 h-3.5" /> Completed</Badge>;
+                                    if (status === "Pending") return <Badge variant="destructive" className="bg-red-500 hover:bg-red-600 gap-1.5 px-3 py-1"><AlertCircle className="w-3.5 h-3.5" /> Pending</Badge>;
+                                    if (status === "Due Soon") return <Badge variant="outline" className="text-orange-500 border-orange-200 dark:border-orange-900 dark:text-orange-400 gap-1.5 px-3 py-1"><Clock className="w-3.5 h-3.5" /> Due Soon</Badge>;
+                                    return <Badge variant="outline" className="text-gray-500 dark:text-gray-400 gap-1.5 px-3 py-1 font-medium"><Clock className="w-3.5 h-3.5" /> On Time</Badge>;
+                                  })()}
+                                  <button
+                                    onClick={() => handleToggleBookmark(task.id)}
+                                    className="ml-auto p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                                    aria-label={bookmarks.includes(task.id) ? "Remove from Saved" : "Save for Later"}
                                   >
                                     <Bookmark className={cn("w-4 h-4", bookmarks.includes(task.id) ? "text-pwc-orange fill-pwc-orange" : "text-gray-400")} />
                                   </button>
                                 </div>
-                                {taskFilter !== 'day' && (
-                                  <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wider h-5">Day {task.day}</Badge>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Middle Section */}
+                            <div className="space-y-4 mb-8 pl-0 md:pl-16">
+                              <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
+                                {task.description}
+                              </p>
+
+                              <div className="flex flex-wrap items-center gap-4">
+                                {task.type !== "text" && task.type !== "pdf" && task.type !== "quiz" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    asChild
+                                    className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange"
+                                  >
+                                    <a href={task.content} target="_blank" rel="noopener noreferrer">
+                                      {task.type === "video" ? "Watch Video" : "Access Resource"}
+                                      <ArrowUpRight className="w-4 h-4" />
+                                    </a>
+                                  </Button>
                                 )}
+                                {task.type === "quiz" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => router.push(`/employee/read/${task.id}`)}
+                                    className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl shadow-sm"
+                                  >
+                                    <Trophy className="w-4 h-4" />
+                                    Take Quiz / Assessment
+                                  </Button>
+                                )}
+                                {task.type === "pdf" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => router.push(`/employee/read/${task.id}`)}
+                                    className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl shadow-sm"
+                                  >
+                                    <FileText className="w-4 h-4" />
+                                    Open Document Reader
+                                  </Button>
+                                )}
+                                {task.type === "text" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => router.push(`/employee/read/${task.id}`)}
+                                    className="w-fit h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl shadow-sm"
+                                  >
+                                    <BookOpen className="w-4 h-4" />
+                                    Click to Read Content
+                                  </Button>
+                                )}
+                                <div className="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
+                                  <Clock className="w-3.5 h-3.5" />
+                                  Est. time: {task.estimatedTime}
+                                </div>
                               </div>
                             </div>
 
-                            <div className="flex-shrink-0">
-                              {isCompleted ? (
-                                 <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200 dark:bg-green-900/30 dark:text-green-400 gap-1.5 px-3 py-1">
-                                   <CheckCircle2 className="w-3.5 h-3.5" /> Completed
-                                 </Badge>
-                              ) : task.day > currentDayNumber ? (
-                                 <Badge variant="secondary" className="bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-800 dark:text-gray-400 gap-1.5 px-3 py-1">
-                                   <Lock className="w-3.5 h-3.5" /> Locked
-                                 </Badge>
-                              ) : (() => {
-                                const status = getTaskDeadlineStatus(task.day, isCompleted);
-                                if (status === 'Pending') return <Badge variant="destructive" className="bg-red-500 hover:bg-red-600 gap-1.5 px-3 py-1"><AlertCircle className="w-3.5 h-3.5" /> Pending</Badge>;
-                                if (status === 'Due Soon') return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200 border-yellow-200 gap-1.5 px-3 py-1"><Clock className="w-3.5 h-3.5" /> Due Soon</Badge>;
-                                return <Badge variant="outline" className="text-gray-500 dark:text-gray-400 gap-1.5 px-3 py-1 font-medium"><CheckCircle2 className="w-3.5 h-3.5" /> On Time</Badge>;
-                              })()}
+                            {/* Bottom */}
+                            <div className="pt-6 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-6">
+                              <div className="flex justify-between items-center">
+                                <Button
+                                  variant={isCompleted ? "outline" : "default"}
+                                  disabled={isLocked && !isCompleted}
+                                  size="sm"
+                                  className={cn(
+                                    "font-bold px-6",
+                                    isCompleted
+                                      ? "text-green-600 border-green-200 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:border-green-900"
+                                      : isLocked ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-pwc-orange hover:bg-pwc-orange/90 text-white"
+                                  )}
+                                  onClick={() => handleToggleTask(task.id)}
+                                >
+                                  {isCompleted ? <><CheckCircle2 className="w-4 h-4 mr-2" /> Mark Incomplete</> : <><Circle className="w-4 h-4 mr-2" /> Mark Complete</>}
+                                </Button>
+                              </div>
+                              <TaskComments
+                                taskId={task.id}
+                                employeeId={employee.id}
+                                currentUserId={employee.id}
+                              />
                             </div>
-                          </div>
-
-                          {/* Middle Section */}
-                          <div className="space-y-4 mb-8 pl-0 md:pl-16">
-                            <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
-                              {task.description}
-                            </p>
-                            
-                            <div className="flex flex-wrap items-center gap-4">
-                               {task.type !== 'text' && (
-                                 <Button 
-                                   variant="outline" 
-                                   size="sm" 
-                                   asChild 
-                                   className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange"
-                                 >
-                                   <a href={task.content} target="_blank" rel="noopener noreferrer">
-                                     {task.type === 'video' ? 'Watch Video' : task.type === 'pdf' ? 'View Document' : 'Access Resource'}
-                                     <ArrowUpRight className="w-4 h-4" />
-                                   </a>
-                                 </Button>
-                               )}
-                               {task.type === 'text' && (
-                                 <div className="w-full flex flex-col gap-3">
-                                   <Button 
-                                     variant="outline" 
-                                     size="sm" 
-                                     onClick={() => setReadingTask(task)}
-                                     className="w-fit h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl shadow-sm"
-                                   >
-                                     <BookOpen className="w-4 h-4" />
-                                     Click to Read Content
-                                   </Button>
-                                 </div>
-                               )}
-                               <div className="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
-                                 <Clock className="w-3.5 h-3.5" />
-                                 Est. time: {task.estimatedTime}
-                               </div>
-                            </div>
-                          </div>
-
-                          {/* Bottom Section */}
-                          <div className="pt-6 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-6">
-                            <div className="flex justify-between items-center">
-                              <Button
-                                variant={isCompleted ? "outline" : "default"}
-                                disabled={task.day > currentDayNumber && !isCompleted}
-                                size="sm"
-                                className={cn(
-                                  "font-bold px-6",
-                                  isCompleted 
-                                    ? "text-green-600 border-green-200 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:border-green-900" 
-                                    : (task.day > currentDayNumber ? "bg-gray-100 text-gray-500 cursor-not-allowed" : "bg-pwc-orange hover:bg-pwc-orange/90 text-white")
-                                )}
-                                onClick={() => handleToggleTask(task.id)}
-                              >
-                                {isCompleted ? <><CheckCircle2 className="w-4 h-4 mr-2" /> Mark Incomplete</> : <><Circle className="w-4 h-4 mr-2" /> Mark Complete</>}
-                              </Button>
-                            </div>
-                            
-                            <TaskComments 
-                              taskId={task.id} 
-                              employeeId={employee.id} 
-                              currentUserId={employee.id} 
-                            />
-                          </div>
                         </CardContent>
                       </Card>
                     </motion.div>
                   );
+                  return card;
                 })}
               </AnimatePresence>
 
@@ -837,76 +869,7 @@ function EmployeeDashboardContent() {
         </div>
       </main>
       
-      {/* Text Reader Progress Modal */}
-      <Dialog.Root open={!!readingTask} onOpenChange={(open) => !open && setReadingTask(null)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/60 z-50 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-          <Dialog.Content className="fixed left-[50%] top-[50%] max-h-[90vh] w-[95vw] max-w-[900px] translate-x-[-50%] translate-y-[-50%] rounded-[24px] bg-white dark:bg-gray-900 p-0 shadow-2xl focus:outline-none z-50 flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] overflow-hidden border border-gray-100 dark:border-gray-800">
-            {readingTask && (
-              <>
-                {/* Header padding and gradient */}
-                <div className="relative p-8 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-gray-50/80 to-white dark:from-gray-800/80 dark:to-gray-900 flex items-center justify-between">
-                  <div className="flex items-center gap-5">
-                    <div className="bg-pwc-orange/15 p-3 rounded-2xl shadow-inner">
-                      <BookOpen className="w-8 h-8 text-pwc-orange" />
-                    </div>
-                    <div className="space-y-1">
-                      <Dialog.Title className="text-2xl font-black text-gray-900 dark:text-gray-50 tracking-tight leading-none uppercase">
-                        {readingTask.title}
-                      </Dialog.Title>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-pwc-orange border-pwc-orange/30">Knowledge Material</Badge>
-                        <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {readingTask.estimatedTime}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <Dialog.Close asChild>
-                    <Button variant="ghost" size="icon" className="rounded-full h-12 w-12 hover:bg-gray-200 dark:hover:bg-gray-800 transition-all active:scale-95 shadow-sm border border-transparent hover:border-gray-200 dark:hover:border-gray-700">
-                      <X className="w-6 h-6" />
-                    </Button>
-                  </Dialog.Close>
-                </div>
-                
-                {/* Scrollable Content Body */}
-                <div className="flex-1 overflow-y-auto p-10 md:p-16 custom-scrollbar bg-white dark:bg-gray-950">
-                  <article className="max-w-[720px] mx-auto">
-                    <div className="text-gray-700 dark:text-gray-200 text-xl leading-relaxed whitespace-pre-wrap font-sans font-medium selection:bg-pwc-orange selection:text-white">
-                      {readingTask.content}
-                    </div>
-                  </article>
-                </div>
-
-                {/* Footer with actions */}
-                <div className="p-8 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex justify-between items-center backdrop-blur-sm">
-                   <div className="hidden md:flex flex-col">
-                     <span className="text-[10px] uppercase tracking-tighter text-gray-400 font-bold">End of Material</span>
-                     <span className="text-sm font-bold text-gray-900 dark:text-gray-50">You're all caught up!</span>
-                   </div>
-                   <div className="flex gap-4 w-full md:w-auto">
-                     <Dialog.Close asChild>
-                       <Button 
-                         variant="outline" 
-                         className="flex-1 md:flex-none font-bold rounded-2xl px-6 border-gray-200 dark:border-gray-700 shadow-sm"
-                       >
-                         Back to Journey
-                       </Button>
-                     </Dialog.Close>
-                     <Dialog.Close asChild>
-                       <Button className="flex-[2] md:flex-none bg-pwc-orange hover:bg-pwc-orange/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-pwc-orange/20 border-b-4 border-orange-700 active:border-b-0 active:translate-y-1 transition-all">
-                         FINISH READING
-                       </Button>
-                     </Dialog.Close>
-                   </div>
-                </div>
-              </>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {/* Announcements Modal */}
+    {/* Announcements Modal */}
       <Dialog.Root open={showAnnouncements} onOpenChange={setShowAnnouncements}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />

@@ -9,13 +9,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp } from 'lucide-react';
+import { CheckCircle2, Circle, Edit, Save, Search, Trash2, User, Users, FileText, CheckCircle, MessageSquare, Plus, Lock, ArrowUpRight, Link as LinkIcon, PlayCircle, Trophy, Bell, Settings, X, LogOut, Megaphone, BarChart3, LayoutList, CalendarDays, BookOpen, UserPlus, FileUp, Download, History, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import * as Dialog from '@radix-ui/react-dialog';
 import { TaskComments } from '@/components/task-comments';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, format } from 'date-fns';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function AdminDashboard() {
@@ -136,7 +136,7 @@ export default function AdminDashboard() {
           ) : (
             <>
               {activeTab === 'overview' && <OverviewTab employees={employees} tasks={tasks} />}
-              {activeTab === 'employees' && <EmployeesTab employees={employees} totalTasks={tasks.length} onUpdate={refreshData} currentAdminId={currentAdminId} courses={courses} />}
+              {activeTab === 'employees' && <EmployeesTab employees={employees} tasks={tasks} onUpdate={refreshData} currentAdminId={currentAdminId} courses={courses} />}
               {activeTab === 'tasks' && <TasksTab tasks={tasks} onUpdate={refreshData} courses={courses} />}
               {activeTab === 'courses' && <CoursesTab courses={courses} onUpdate={refreshData} />}
               {activeTab === 'announcements' && (
@@ -446,9 +446,12 @@ function StatCard({ title, value, icon }: { title: string, value: string | numbe
   )
 }
 
-function EmployeesTab({ employees, totalTasks, onUpdate, currentAdminId, courses }: { employees: Employee[], totalTasks: number, onUpdate: () => void, currentAdminId: string, courses: Course[] }) {
+function EmployeesTab({ employees, tasks, onUpdate, currentAdminId, courses }: { employees: Employee[], tasks: Task[], onUpdate: () => void, currentAdminId: string, courses: Course[] }) {
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [selectedProfileEmployee, setSelectedProfileEmployee] = useState<Employee | null>(null);
+  const [selectedLogEmployee, setSelectedLogEmployee] = useState<Employee | null>(null);
+  
+  const totalTasks = tasks.length;
   
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this employee?')) {
@@ -521,8 +524,11 @@ function EmployeesTab({ employees, totalTasks, onUpdate, currentAdminId, courses
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setSelectedEmployee(emp)}>
-                          View Journey
+                        <Button variant="outline" size="sm" onClick={() => setSelectedEmployee(emp)} title="View Journey">
+                          Journey
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setSelectedLogEmployee(emp)} className="border-blue-200 text-blue-700 hover:bg-blue-50" title="View Detailed Logs">
+                          <History className="w-4 h-4 mr-1" /> Logs
                         </Button>
                         <AssignCourseButton employee={emp} courses={courses} onAssigned={onUpdate} />
                         <Button variant="ghost" size="icon" onClick={() => handleDelete(emp.id)}>
@@ -549,11 +555,17 @@ function EmployeesTab({ employees, totalTasks, onUpdate, currentAdminId, courses
         employee={selectedProfileEmployee}
         onClose={() => setSelectedProfileEmployee(null)}
       />
+
+      <EmployeeLogsModal 
+        employee={selectedLogEmployee}
+        onClose={() => setSelectedLogEmployee(null)}
+        tasks={tasks}
+      />
     </Card>
   );
 }
 
-function ExcelUploadButton({ onUploaded }: { onUploaded: () => void }) {
+function ExcelUploadButton({ onUploaded, tasks, selectedCourseId }: { onUploaded: () => void, tasks: Task[], selectedCourseId: string }) {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -564,6 +576,7 @@ function ExcelUploadButton({ onUploaded }: { onUploaded: () => void }) {
     setIsUploading(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('courseId', selectedCourseId);
 
     try {
       const res = await fetch('/api/admin/upload-tasks', {
@@ -614,8 +627,29 @@ function ExcelUploadButton({ onUploaded }: { onUploaded: () => void }) {
     XLSX.writeFile(workbook, "task_upload_template.xlsx");
   };
 
+  const handleExportTasks = () => {
+    if (tasks.length === 0) {
+      alert("No tasks to export for the selected course.");
+      return;
+    }
+
+    const exportData = tasks.map(task => ({
+      "Day Number": task.day,
+      "Title": task.title,
+      "Type": task.type,
+      "Description": task.description,
+      "Content/URL": task.content,
+      "Est. Time": task.estimatedTime
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Tasks");
+    XLSX.writeFile(workbook, `course_tasks_export_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
   return (
-    <>
+    <div className="flex items-center gap-2">
       <input 
         type="file" 
         accept=".xlsx, .xls" 
@@ -634,21 +668,31 @@ function ExcelUploadButton({ onUploaded }: { onUploaded: () => void }) {
         {isUploading ? 'Uploading...' : 'Upload Excel'}
       </Button>
       <Button 
+        variant="outline" 
+        size="sm" 
+        className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
+        onClick={handleExportTasks}
+      >
+        <Download className="w-4 h-4" />
+        Export Tasks
+      </Button>
+      <Button 
         variant="ghost" 
         size="sm" 
         className="gap-2 text-gray-500 hover:text-pwc-orange"
         onClick={handleDownloadTemplate}
       >
         <FileText className="w-4 h-4" />
-        Master Template
+        Template
       </Button>
-    </>
+    </div>
   );
 }
 
 function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () => void, courses: Course[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState<string>(courses[0]?.id || '');
+  const quizFileInputRef = useRef<HTMLInputElement>(null);
 
   const [newTask, setNewTask] = useState<Partial<Task>>({
     day: 1,
@@ -660,6 +704,10 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
     courseId: selectedCourseId
   });
 
+  const [quizQuestions, setQuizQuestions] = useState<{ question: string, type: 'mcq' | 'short_answer', options: string[], correctIndex: number, correctAnswer?: string }[]>([
+    { question: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0 }
+  ]);
+
   // Update newTask courseId when selectedCourseId changes
   useEffect(() => {
     if (!editingId) {
@@ -669,14 +717,22 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
 
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newTask.title && newTask.description && newTask.courseId) {
+    if (newTask.title && newTask.courseId && (newTask.type === 'quiz' || newTask.description)) {
+      let finalContent = newTask.content;
+      if (newTask.type === 'quiz') {
+        finalContent = JSON.stringify(quizQuestions);
+      }
+
+      const taskToSave = { ...newTask, content: finalContent };
+
       if (editingId) {
-        await updateTask({ ...newTask, id: editingId } as Task);
+        await updateTask({ ...taskToSave, id: editingId } as Task);
         setEditingId(null);
       } else {
-        await addTask(newTask as any);
+        await addTask(taskToSave as any);
       }
       setNewTask({ day: 1, type: 'text', title: '', description: '', content: '', estimatedTime: '', courseId: selectedCourseId });
+      setQuizQuestions([{ question: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0 }]);
       onUpdate();
     }
   };
@@ -684,17 +740,89 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
   const handleEditClick = (task: Task) => {
     setEditingId(task.id);
     setNewTask({ ...task });
+    if (task.type === 'quiz') {
+      try {
+        setQuizQuestions(JSON.parse(task.content));
+      } catch (e) {
+        setQuizQuestions([{ question: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0 }]);
+      }
+    }
   };
 
   const handleCancelEdit = () => {
     setEditingId(null);
     setNewTask({ day: 1, type: 'text', title: '', description: '', content: '', estimatedTime: '', courseId: selectedCourseId });
+    setQuizQuestions([{ question: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0 }]);
   };
 
   const handleDeleteTask = async (id: string) => {
     if (confirm('Are you sure you want to delete this task?')) {
       await deleteTask(id);
       onUpdate();
+    }
+  };
+
+  const handleDownloadQuizTemplate = () => {
+    const templateData = [
+      {
+        'Type': 'MCQ',
+        'Question': 'Example MCQ: What is the capital of France?',
+        'Option 1': 'Paris',
+        'Option 2': 'London',
+        'Option 3': 'Berlin',
+        'Option 4': 'Madrid',
+        'Correct Answer (1-4)': 1,
+        'Correct Answer (Text)': ''
+      },
+      {
+        'Type': 'Short Answer',
+        'Question': 'Example Short Answer: What is 5 + 5?',
+        'Option 1': '',
+        'Option 2': '',
+        'Option 3': '',
+        'Option 4': '',
+        'Correct Answer (1-4)': '',
+        'Correct Answer (Text)': '10'
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(templateData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Quiz Template');
+    XLSX.writeFile(wb, 'quiz_questions_template.xlsx');
+  };
+
+  const handleQuizExcelUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const bstr = evt.target?.result;
+        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wsname = wb.SheetNames[0];
+        const ws = wb.Sheets[wsname];
+        const data = XLSX.utils.sheet_to_json(ws);
+        
+        const importedQuestions = data.map((row: any) => {
+          const type = (row['Type']?.toLowerCase() === 'short answer' || !row['Option 1']) ? 'short_answer' : 'mcq';
+          return {
+            question: row['Question'] || '',
+            type: type as 'mcq' | 'short_answer',
+            options: [
+              row['Option 1'] || '',
+              row['Option 2'] || '',
+              row['Option 3'] || '',
+              row['Option 4'] || ''
+            ],
+            correctIndex: (parseInt(String(row['Correct Answer (1-4)'])) || 1) - 1,
+            correctAnswer: row['Correct Answer (Text)'] || ''
+          };
+        });
+
+        if (importedQuestions.length > 0) {
+          setQuizQuestions(importedQuestions);
+        }
+      };
+      reader.readAsBinaryString(file);
     }
   };
 
@@ -724,7 +852,7 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
           </div>
           <div className="flex items-center gap-3">
             <p className="text-xs text-gray-400 font-medium">{filteredTasks.length} total tasks</p>
-            <ExcelUploadButton onUploaded={onUpdate} />
+            <ExcelUploadButton onUploaded={onUpdate} tasks={filteredTasks} selectedCourseId={selectedCourseId} />
           </div>
         </div>
         {Object.keys(tasksByDay).map(Number).sort((a,b) => a-b).map(day => (
@@ -775,8 +903,11 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
                     type="number" 
                     min="1" 
                     className="w-24"
-                    value={newTask.day} 
-                    onChange={e => setNewTask({...newTask, day: parseInt(e.target.value)})} 
+                    value={isNaN(newTask.day as number) ? '' : newTask.day} 
+                    onChange={e => {
+                      const val = parseInt(e.target.value);
+                      setNewTask({...newTask, day: isNaN(val) ? undefined : val});
+                    }} 
                     required
                   />
                   <span className="text-xs text-gray-400">Task will appear on this day of the course journey</span>
@@ -816,26 +947,162 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
                   <option value="video">Video</option>
                   <option value="link">External Link</option>
                   <option value="pdf">PDF Document</option>
+                  <option value="quiz">Quiz / Assessment</option>
                 </select>
               </div>
-              <div className="space-y-2">
-                <Label>Description</Label>
-                <Input 
-                  value={newTask.description} 
-                  onChange={e => setNewTask({...newTask, description: e.target.value})} 
-                  placeholder="Brief instructions..."
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Content / URL</Label>
-                <Input 
-                  value={newTask.content} 
-                  onChange={e => setNewTask({...newTask, content: e.target.value})} 
-                  placeholder="https://..."
-                  required
-                />
-              </div>
+              
+              {newTask.type === 'quiz' ? (
+                <div className="space-y-4 pt-4 border-t">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex justify-between items-center">
+                      <Label className="text-pwc-orange font-bold uppercase tracking-wider text-[10px]">Quiz Questions</Label>
+                      <div className="flex gap-2">
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={handleDownloadQuizTemplate}
+                          className="h-7 text-[9px] text-gray-400 hover:text-pwc-orange"
+                        >
+                          <Download className="w-3 h-3 mr-1" /> Template
+                        </Button>
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => quizFileInputRef.current?.click()}
+                          className="h-7 text-[9px] text-gray-400 hover:text-pwc-orange"
+                        >
+                          <FileUp className="w-3 h-3 mr-1" /> Import Excel
+                        </Button>
+                        <input 
+                          type="file" 
+                          ref={quizFileInputRef} 
+                          className="hidden" 
+                          accept=".xlsx, .xls"
+                          onChange={handleQuizExcelUpload}
+                        />
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => setQuizQuestions([...quizQuestions, { question: '', type: 'mcq', options: ['', '', '', ''], correctIndex: 0 }])}
+                          className="h-7 text-[10px]"
+                        >
+                          <Plus className="w-3 h-3 mr-1" /> Add Question
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                    {quizQuestions.map((q, qIdx) => (
+                      <div key={qIdx} className="p-3 bg-gray-50 dark:bg-gray-950 rounded-lg border border-gray-100 dark:border-gray-800 space-y-3 relative group/q">
+                         <div className="flex justify-between gap-2">
+                           <div className="flex items-center gap-2 flex-1">
+                             <span className="text-[10px] font-bold text-gray-400 bg-white dark:bg-gray-900 px-1.5 py-0.5 rounded border shrink-0">Q{qIdx + 1}</span>
+                             <select 
+                               value={q.type}
+                               onChange={e => {
+                                 const newQ = [...quizQuestions];
+                                 newQ[qIdx].type = e.target.value as any;
+                                 setQuizQuestions(newQ);
+                               }}
+                               className="text-[10px] font-bold uppercase bg-pwc-orange/10 text-pwc-orange border-none rounded px-2 py-0.5 focus:ring-0 cursor-pointer"
+                             >
+                               <option value="mcq">MCQ</option>
+                               <option value="short_answer">Short Answer</option>
+                             </select>
+                             <Input 
+                               value={q.question} 
+                               onChange={e => {
+                                 const newQ = [...quizQuestions];
+                                 newQ[qIdx].question = e.target.value;
+                                 setQuizQuestions(newQ);
+                               }}
+                               placeholder="Enter question here..."
+                               className="h-8 text-sm font-medium border-transparent hover:border-gray-200 focus:border-pwc-orange bg-transparent transition-all"
+                             />
+                           </div>
+                           <Button 
+                             type="button" 
+                             variant="ghost" 
+                             size="icon" 
+                             className="h-6 w-6 text-red-500 opacity-0 group-hover/q:opacity-100 transition-opacity"
+                             onClick={() => setQuizQuestions(quizQuestions.filter((_, i) => i !== qIdx))}
+                             disabled={quizQuestions.length === 1}
+                           >
+                             <Trash2 className="w-3 h-3" />
+                           </Button>
+                         </div>
+                         
+                         {q.type === 'mcq' ? (
+                           <div className="grid grid-cols-1 gap-2 pl-6">
+                             {q.options.map((opt, oIdx) => (
+                               <div key={oIdx} className="flex items-center gap-2">
+                                 <input 
+                                   type="radio" 
+                                   name={`correct-${qIdx}`} 
+                                   checked={q.correctIndex === oIdx}
+                                   onChange={() => {
+                                     const newQ = [...quizQuestions];
+                                     newQ[qIdx].correctIndex = oIdx;
+                                     setQuizQuestions(newQ);
+                                   }}
+                                   className="cursor-pointer accent-pwc-orange"
+                                 />
+                                 <Input 
+                                   value={opt}
+                                   onChange={e => {
+                                     const newQ = [...quizQuestions];
+                                     newQ[qIdx].options[oIdx] = e.target.value;
+                                     setQuizQuestions(newQ);
+                                   }}
+                                   placeholder={`Option ${oIdx + 1}`}
+                                   className="h-7 text-xs bg-white dark:bg-gray-900"
+                                 />
+                               </div>
+                             ))}
+                           </div>
+                         ) : (
+                           <div className="pl-6 bg-blue-50/30 dark:bg-blue-900/10 p-2 rounded-lg border border-blue-100/50 dark:border-blue-800/50 space-y-2">
+                             <Label className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">Correct Answer (Case-insensitive)</Label>
+                             <Input 
+                               value={q.correctAnswer || ''}
+                               onChange={e => {
+                                 const newQ = [...quizQuestions];
+                                 newQ[qIdx].correctAnswer = e.target.value;
+                                 setQuizQuestions(newQ);
+                               }}
+                               placeholder="Type the exact answer here..."
+                               className="h-8 text-sm bg-white dark:bg-gray-900 border-blue-200 dark:border-blue-800"
+                             />
+                           </div>
+                         )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>{newTask.type === 'text' ? 'Content' : 'Content / URL'}</Label>
+                  {newTask.type === 'text' ? (
+                    <textarea 
+                      value={newTask.content} 
+                      onChange={e => setNewTask({...newTask, content: e.target.value})} 
+                      placeholder="Write or paste your article, instructions, or reading content here...&#10;&#10;Use Enter to create new paragraphs."
+                      className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-[200px]"
+                      required
+                    />
+                  ) : (
+                    <Input 
+                      value={newTask.content} 
+                      onChange={e => setNewTask({...newTask, content: e.target.value})} 
+                      placeholder="https://..."
+                      required
+                    />
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>Est. Time</Label>
                 <Input 
@@ -1178,6 +1445,120 @@ function EmployeeProfileModal({ employee, onClose }: { employee: Employee | null
               )}
             </div>
 
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function EmployeeLogsModal({ employee, onClose, tasks }: { employee: Employee | null, onClose: () => void, tasks: Task[] }) {
+  if (!employee) return null;
+
+  const completedTasksInfo = (employee.completions || []).map(c => {
+    const task = tasks.find(t => t.id === c.taskId);
+    return {
+      ...c,
+      title: task?.title || 'Unknown Task',
+      day: task?.day
+    };
+  }).sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+
+  const totalTasks = tasks.length;
+  const completedCount = employee.completedTasks.length;
+  const progress = totalTasks > 0 ? Math.round((completedCount / totalTasks) * 100) : 0;
+
+  return (
+    <Dialog.Root open={!!employee} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm" />
+        <Dialog.Content className="fixed left-[50%] top-[50%] max-h-[90vh] w-[90vw] max-w-[700px] translate-x-[-50%] translate-y-[-50%] rounded-[12px] bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-2xl focus:outline-none z-50 flex flex-col overflow-hidden">
+          
+          <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 sticky top-0 z-10">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full">
+                <History className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <Dialog.Title className="text-xl font-bold">Activity Logs: {employee.name}</Dialog.Title>
+                <Dialog.Description className="text-sm text-gray-500 dark:text-gray-400">Detailed historical view of task completions</Dialog.Description>
+              </div>
+            </div>
+            <Dialog.Close asChild>
+              <button className="h-8 w-8 inline-flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </Dialog.Close>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-gray-950">
+            {/* Stats Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+              <Card className="bg-white dark:bg-gray-900 border-none shadow-sm">
+                <CardContent className="p-4 flex flex-col items-center justify-center">
+                  <p className="text-[10px] uppercase font-bold text-gray-400 mb-1">Total Progress</p>
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl font-bold text-pwc-orange">{progress}%</span>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-white dark:bg-gray-900 border-none shadow-sm">
+                <CardContent className="p-4 flex flex-col items-center justify-center">
+                  <p className="text-[10px] uppercase font-bold text-gray-400 mb-1">Tasks Completed</p>
+                  <span className="text-2xl font-bold text-green-600">{completedCount} / {totalTasks}</span>
+                </CardContent>
+              </Card>
+              <Card className="bg-white dark:bg-gray-900 border-none shadow-sm">
+                <CardContent className="p-4 flex flex-col items-center justify-center">
+                  <p className="text-[10px] uppercase font-bold text-gray-400 mb-1">Latest Activity</p>
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {completedTasksInfo.length > 0 
+                      ? formatDistanceToNow(new Date(completedTasksInfo[0].completedAt), { addSuffix: true })
+                      : 'No activity yet'}
+                  </span>
+                </CardContent>
+              </Card>
+            </div>
+
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <Clock className="w-3 h-3" /> Completion Timeline
+            </h3>
+
+            {completedTasksInfo.length === 0 ? (
+              <div className="text-center py-12 bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-200 dark:border-gray-800">
+                <p className="text-sm text-gray-500">No tasks completed yet.</p>
+              </div>
+            ) : (
+              <div className="space-y-4 relative before:absolute before:inset-y-0 before:left-4 before:w-0.5 before:bg-gray-200 dark:before:bg-gray-800 ml-2">
+                {completedTasksInfo.map((log, idx) => (
+                  <div key={idx} className="relative pl-10 group">
+                    <div className="absolute left-0 top-1.5 w-8 h-8 rounded-full bg-white dark:bg-gray-900 border-2 border-green-500 z-10 flex items-center justify-center shadow-sm">
+                      <CheckCircle className="w-4 h-4 text-green-500" />
+                    </div>
+                    <div className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm transition-all group-hover:border-green-200 group-hover:shadow-md">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 overflow-hidden">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase mb-0.5">Day {log.day}</p>
+                          <h4 className="font-semibold text-gray-900 dark:text-gray-50 truncate">{log.title}</h4>
+                        </div>
+                        <div className="flex flex-col items-end shrink-0">
+                          <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                            {format(new Date(log.completedAt), 'MMM dd, yyyy')}
+                          </span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {format(new Date(log.completedAt), 'hh:mm a')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 text-center">
+            <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Close Logs</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

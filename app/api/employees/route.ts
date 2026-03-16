@@ -27,6 +27,10 @@ export async function GET() {
       role: e.role,
       startDate: e.startDate.toISOString(),
       completedTasks: e.completions.map(c => c.taskId),
+      completions: e.completions.map(c => ({
+        taskId: c.taskId,
+        completedAt: c.completedAt.toISOString()
+      })),
       assignedCourseIds: e.userCourses.map(uc => uc.courseId),
       avatar: e.avatar,
       mobileNumber: e.mobileNumber,

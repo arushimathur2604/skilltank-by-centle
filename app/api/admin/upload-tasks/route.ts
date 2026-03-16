@@ -12,6 +12,8 @@ export async function POST(req: Request) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
+    const providedCourseId = formData.get('courseId') as string;
+    
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
     }
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Excel file is empty' }, { status: 400 });
     }
 
-    // Fetch all courses to map names
+    // Fetch all courses to map names (fallback if courseId not provided in formData)
     const courses = await prisma.course.findMany();
     const courseMap = new Map(courses.map(c => [c.title.toLowerCase().trim(), c.id]));
 
@@ -44,12 +46,12 @@ export async function POST(req: Request) {
       const content = row['Content/URL']?.toString().trim() || '';
       const estimatedTime = row['Est. Time']?.toString().trim() || '';
 
-      if (isNaN(day) || !courseName || !title) {
+      if (isNaN(day) || (!providedCourseId && !courseName) || !title) {
         errors.push(`Invalid data in row: ${JSON.stringify(row)}`);
         continue;
       }
 
-      const courseId = courseMap.get(courseName);
+      const courseId = providedCourseId || courseMap.get(courseName);
       if (!courseId) {
         errors.push(`Course not found: "${courseNameRaw}"`);
         continue;
