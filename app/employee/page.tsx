@@ -629,7 +629,7 @@ function EmployeeDashboardContent() {
                             </p>
                             
                             <div className="flex flex-wrap items-center gap-4">
-                               {task.type !== 'text' && task.type !== 'pdf' && (
+                               {task.type !== 'text' && (
                                  <Button 
                                    variant="outline" 
                                    size="sm" 
@@ -637,7 +637,7 @@ function EmployeeDashboardContent() {
                                    className="h-9 gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
                                  >
                                    <a href={task.content} target="_blank" rel="noopener noreferrer">
-                                     {task.type === 'video' ? 'Watch Video' : 'Access Resource'}
+                                     {task.type === 'video' ? 'Watch Video' : task.type === 'pdf' ? 'View Document' : 'Access Resource'}
                                      <ArrowUpRight className="w-4 h-4" />
                                    </a>
                                  </Button>
@@ -751,7 +751,7 @@ function EmployeeDashboardContent() {
                             </p>
                             
                             <div className="flex flex-wrap items-center gap-4">
-                               {task.type !== 'text' && task.type !== 'pdf' && (
+                               {task.type !== 'text' && (
                                  <Button 
                                    variant="outline" 
                                    size="sm" 
@@ -759,22 +759,11 @@ function EmployeeDashboardContent() {
                                    className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange"
                                  >
                                    <a href={task.content} target="_blank" rel="noopener noreferrer">
-                                     {task.type === 'video' ? 'Watch Video' : 'Access Resource'}
+                                     {task.type === 'video' ? 'Watch Video' : task.type === 'pdf' ? 'View Document' : 'Access Resource'}
                                      <ArrowUpRight className="w-4 h-4" />
                                    </a>
                                  </Button>
                                )}
-                                {task.type === 'pdf' && (
-                                  <Button 
-                                    variant="outline" 
-                                    size="sm" 
-                                    onClick={() => setReadingTask(task)}
-                                    className="h-9 gap-2 text-pwc-orange border-pwc-orange/20 hover:bg-pwc-orange/5 hover:text-pwc-orange font-bold rounded-xl shadow-sm"
-                                  >
-                                    <FileText className="w-4 h-4" />
-                                    Open Document Reader
-                                  </Button>
-                                )}
                                {task.type === 'text' && (
                                  <div className="w-full flex flex-col gap-3">
                                    <Button 
@@ -859,20 +848,14 @@ function EmployeeDashboardContent() {
                 <div className="relative p-8 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-gray-50/80 to-white dark:from-gray-800/80 dark:to-gray-900 flex items-center justify-between">
                   <div className="flex items-center gap-5">
                     <div className="bg-pwc-orange/15 p-3 rounded-2xl shadow-inner">
-                      {readingTask.type === 'pdf' ? (
-                        <FileText className="w-8 h-8 text-pwc-orange" />
-                      ) : (
-                        <BookOpen className="w-8 h-8 text-pwc-orange" />
-                      )}
+                      <BookOpen className="w-8 h-8 text-pwc-orange" />
                     </div>
                     <div className="space-y-1">
                       <Dialog.Title className="text-2xl font-black text-gray-900 dark:text-gray-50 tracking-tight leading-none uppercase">
                         {readingTask.title}
                       </Dialog.Title>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-pwc-orange border-pwc-orange/30">
-                          {readingTask.type === 'pdf' ? 'Document Viewer' : 'Knowledge Material'}
-                        </Badge>
+                        <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-pwc-orange border-pwc-orange/30">Knowledge Material</Badge>
                         <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
                           <Clock className="w-3 h-3" /> {readingTask.estimatedTime}
                         </span>
@@ -887,32 +870,18 @@ function EmployeeDashboardContent() {
                 </div>
                 
                 {/* Scrollable Content Body */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar bg-white dark:bg-gray-950">
-                  {readingTask.type !== 'pdf' ? (
-                    <div className="p-10 md:p-16">
-                      <article className="max-w-[720px] mx-auto">
-                        <div className="text-gray-700 dark:text-gray-200 text-xl leading-relaxed whitespace-pre-wrap font-sans font-medium selection:bg-pwc-orange selection:text-white">
-                          {readingTask.content}
-                        </div>
-                      </article>
+                <div className="flex-1 overflow-y-auto p-10 md:p-16 custom-scrollbar bg-white dark:bg-gray-950">
+                  <article className="max-w-[720px] mx-auto">
+                    <div className="text-gray-700 dark:text-gray-200 text-xl leading-relaxed whitespace-pre-wrap font-sans font-medium selection:bg-pwc-orange selection:text-white">
+                      {readingTask.content}
                     </div>
-                  ) : (
-                    <div className="w-full h-full min-h-[60vh] flex flex-col">
-                      <iframe 
-                        src={`${readingTask.content}#toolbar=0`}
-                        className="w-full flex-1 border-none"
-                        title={readingTask.title}
-                      />
-                    </div>
-                  )}
+                  </article>
                 </div>
 
                 {/* Footer with actions */}
                 <div className="p-8 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex justify-between items-center backdrop-blur-sm">
                    <div className="hidden md:flex flex-col">
-                     <span className="text-[10px] uppercase tracking-tighter text-gray-400 font-bold">
-                       {readingTask.type === 'pdf' ? 'Document Review' : 'End of Material'}
-                     </span>
+                     <span className="text-[10px] uppercase tracking-tighter text-gray-400 font-bold">End of Material</span>
                      <span className="text-sm font-bold text-gray-900 dark:text-gray-50">You're all caught up!</span>
                    </div>
                    <div className="flex gap-4 w-full md:w-auto">
@@ -926,7 +895,7 @@ function EmployeeDashboardContent() {
                      </Dialog.Close>
                      <Dialog.Close asChild>
                        <Button className="flex-[2] md:flex-none bg-pwc-orange hover:bg-pwc-orange/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-pwc-orange/20 border-b-4 border-orange-700 active:border-b-0 active:translate-y-1 transition-all">
-                         {readingTask.type === 'pdf' ? 'DONE VIEWING' : 'FINISH READING'}
+                         FINISH READING
                        </Button>
                      </Dialog.Close>
                    </div>
