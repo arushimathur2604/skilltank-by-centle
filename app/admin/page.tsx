@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
-import { Employee, Task, Course, getAllEmployees, getTasks, addTask, addEmployee, deleteTask, deleteEmployee, updateTask } from '@/lib/data';
+import { Employee, Task, Course, getAllEmployees, getTasks, addTask, addEmployee, deleteTask, deleteEmployee, updateTask, getCourses, addCourse, deleteCourse, updateCourse } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -45,15 +45,20 @@ export default function AdminDashboard() {
   }, []);
 
   const refreshData = async () => {
-    const [emps, tsks, crss] = await Promise.all([
-      getAllEmployees(), 
-      getTasks(),
-      fetch('/api/courses').then(res => res.json())
-    ]);
-    setEmployees(emps);
-    setTasks(tsks);
-    setCourses(crss);
-    setLoading(false);
+    try {
+      const [emps, tsks, crss] = await Promise.all([
+        getAllEmployees(), 
+        getTasks(),
+        getCourses()
+      ]);
+      setEmployees(Array.isArray(emps) ? emps : []);
+      setTasks(Array.isArray(tsks) ? tsks : []);
+      setCourses(Array.isArray(crss) ? crss : []);
+    } catch (error) {
+      console.error('Failed to refresh data:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -937,6 +942,16 @@ function TasksTab({ tasks, onUpdate, courses }: { tasks: Task[], onUpdate: () =>
                 />
               </div>
               <div className="space-y-2">
+                <Label>Description</Label>
+                <textarea 
+                  value={newTask.description} 
+                  onChange={e => setNewTask({...newTask, description: e.target.value})} 
+                  placeholder="Short summary of the task..."
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-[80px]"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
                 <Label>Type</Label>
                 <select 
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -1460,6 +1475,7 @@ function EmployeeLogsModal({ employee, onClose, tasks }: { employee: Employee | 
     return {
       ...c,
       title: task?.title || 'Unknown Task',
+      description: task?.description || '',
       day: task?.day
     };
   }).sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
@@ -1540,6 +1556,7 @@ function EmployeeLogsModal({ employee, onClose, tasks }: { employee: Employee | 
                         <div className="min-w-0">
                           <p className="text-[10px] font-bold text-gray-400 uppercase mb-0.5">Day {log.day}</p>
                           <h4 className="font-semibold text-gray-900 dark:text-gray-50 truncate">{log.title}</h4>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{log.description}</p>
                         </div>
                         <div className="flex flex-col items-end shrink-0">
                           <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
@@ -1573,23 +1590,17 @@ function CoursesTab({ courses, onUpdate }: { courses: any[], onUpdate: () => voi
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle) return;
+    if (!newTitle.trim()) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/courses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: newTitle, description: newDesc }),
-      });
-      if (res.ok) {
-        setNewTitle('');
-        setNewDesc('');
-        onUpdate();
-      } else {
-        alert('Failed to create course');
-      }
-    } catch (error) {
+      await addCourse({ title: newTitle.trim(), description: newDesc.trim() });
+      setNewTitle('');
+      setNewDesc('');
+      onUpdate();
+      alert('Course created successfully!');
+    } catch (error: any) {
       console.error(error);
+      alert(error.message || 'Failed to create course');
     } finally {
       setIsSubmitting(false);
     }
@@ -1598,14 +1609,12 @@ function CoursesTab({ courses, onUpdate }: { courses: any[], onUpdate: () => voi
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this course? This will also delete all associated tasks.')) {
       try {
-        const res = await fetch(`/api/courses/${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          onUpdate();
-        } else {
-          alert('Failed to delete course');
-        }
-      } catch (error) {
+        await deleteCourse(id);
+        onUpdate();
+        alert('Course deleted successfully');
+      } catch (error: any) {
         console.error(error);
+        alert(error.message || 'Failed to delete course');
       }
     }
   };
@@ -1704,18 +1713,12 @@ function EditCourseForm({ course, onSuccess, onCancel }: { course: any, onSucces
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/courses/${course.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description: desc }),
-      });
-      if (res.ok) {
-        onSuccess();
-      } else {
-        alert('Failed to update course');
-      }
-    } catch (error) {
+      await updateCourse(course.id, { title: title.trim(), description: desc.trim() });
+      onSuccess();
+      alert('Course updated successfully');
+    } catch (error: any) {
       console.error(error);
+      alert(error.message || 'Failed to update course');
     } finally {
       setIsSubmitting(false);
     }

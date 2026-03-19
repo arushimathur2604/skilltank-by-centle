@@ -20,13 +20,24 @@ export async function decrypt(input: string): Promise<any> {
   return payload;
 }
 
+import * as fs from 'fs';
+
 export async function getSession() {
-  const cookieStore = await cookies();
-  const session = cookieStore.get('session')?.value;
-  if (!session) return null;
   try {
-    return await decrypt(session);
+    const cookieStore = await cookies();
+    const sessionCookie = cookieStore.get('session');
+    
+    fs.appendFileSync('debug.txt', `[getSession] cookie exists: ${!!sessionCookie}\n`);
+    
+    if (!sessionCookie?.value) {
+      fs.appendFileSync('debug.txt', `[getSession] no session value found\n`);
+      return null;
+    }
+    const decrypted = await decrypt(sessionCookie.value);
+    fs.appendFileSync('debug.txt', `[getSession] decrypted role: ${decrypted?.role}\n`);
+    return decrypted;
   } catch (error) {
+    fs.appendFileSync('debug.txt', `[getSession] Error: ${error}\n`);
     return null;
   }
 }

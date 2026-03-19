@@ -1,3 +1,5 @@
+const apiFetch = async (input, init) => fetch(input, { credentials: 'include', ...init });
+
 
 export type TaskType = 'link' | 'pdf' | 'video' | 'text' | 'quiz';
 
@@ -39,31 +41,31 @@ export interface Employee {
 }
 
 export const getTasks = async (): Promise<Task[]> => {
-  const res = await fetch('/api/tasks');
+  const res = await apiFetch('/api/tasks');
   if (!res.ok) return [];
   return res.json();
 };
 
 export const getTaskById = async (id: string): Promise<Task | null> => {
-  const res = await fetch(`/api/tasks/${id}`);
+  const res = await apiFetch(`/api/tasks/${id}`);
   if (!res.ok) return null;
   return res.json();
 };
 
 export const getEmployee = async (id: string): Promise<Employee | undefined> => {
-  const res = await fetch(`/api/user?id=${id}`);
+  const res = await apiFetch(`/api/user?id=${id}`);
   if (!res.ok) return undefined;
   return res.json();
 };
 
 export const getCurrentEmployee = async (): Promise<Employee | undefined> => {
-  const res = await fetch('/api/employee/me');
+  const res = await apiFetch('/api/employee/me');
   if (!res.ok) return undefined;
   return res.json();
 };
 
 export const getAllEmployees = async (): Promise<Employee[]> => {
-  const res = await fetch('/api/employees');
+  const res = await apiFetch('/api/employees');
   if (!res.ok) return [];
   return res.json();
 };
@@ -82,7 +84,7 @@ export const toggleTaskCompletion = async (employeeId: string, taskId: string) =
   
   const isCompleted = employee.completedTasks.includes(taskId);
   
-  await fetch('/api/progress', {
+  await apiFetch('/api/progress', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ taskId, completed: !isCompleted }),
@@ -92,7 +94,7 @@ export const toggleTaskCompletion = async (employeeId: string, taskId: string) =
 };
 
 export const addTask = async (task: Omit<Task, 'id'>) => {
-  const res = await fetch('/api/tasks', {
+  const res = await apiFetch('/api/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(task),
@@ -101,7 +103,7 @@ export const addTask = async (task: Omit<Task, 'id'>) => {
 };
 
 export const updateTask = async (task: Task) => {
-  const res = await fetch('/api/tasks', {
+  const res = await apiFetch('/api/tasks', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(task),
@@ -110,11 +112,11 @@ export const updateTask = async (task: Task) => {
 };
 
 export const deleteTask = async (id: string) => {
-  await fetch(`/api/tasks?id=${id}`, { method: 'DELETE' });
+  await apiFetch(`/api/tasks?id=${id}`, { method: 'DELETE' });
 };
 
 export const addEmployee = async (employee: Omit<Employee, 'id' | 'completedTasks'>) => {
-  const res = await fetch('/api/employees', {
+  const res = await apiFetch('/api/employees', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(employee),
@@ -123,7 +125,7 @@ export const addEmployee = async (employee: Omit<Employee, 'id' | 'completedTask
 };
 
 export const deleteEmployee = async (id: string) => {
-  await fetch(`/api/employees?id=${id}`, { method: 'DELETE' });
+  await apiFetch(`/api/employees?id=${id}`, { method: 'DELETE' });
 };
 
 export const updateEmployeeProfile = async (
@@ -135,7 +137,7 @@ export const updateEmployeeProfile = async (
   address?: string,
   bio?: string
 ) => {
-  const res = await fetch('/api/user', {
+  const res = await apiFetch('/api/user', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, name, avatar, mobileNumber, department, address, bio }),
@@ -144,13 +146,48 @@ export const updateEmployeeProfile = async (
 };
 
 export const getCourses = async (): Promise<Course[]> => {
-  const res = await fetch('/api/courses');
+  const res = await apiFetch('/api/courses', { cache: 'no-store' });
   if (!res.ok) return [];
   return res.json();
 };
 
+export const addCourse = async (course: { title: string, description?: string }) => {
+  const res = await apiFetch('/api/courses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(course),
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || 'Failed to create course');
+  }
+  return res.json();
+};
+
+export const deleteCourse = async (id: string) => {
+  const res = await apiFetch(`/api/courses/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || 'Failed to delete course');
+  }
+  return res.json();
+};
+
+export const updateCourse = async (id: string, course: { title: string, description?: string }) => {
+  const res = await apiFetch(`/api/courses/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(course),
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || 'Failed to update course');
+  }
+  return res.json();
+};
+
 export const assignCourse = async (userId: string, courseId: string) => {
-  const res = await fetch('/api/admin/assign-course', {
+  const res = await apiFetch('/api/admin/assign-course', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId, courseId }),
