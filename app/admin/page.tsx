@@ -607,7 +607,7 @@ function ExcelUploadButton({ onUploaded, tasks, selectedCourseId }: { onUploaded
   const handleDownloadTemplate = () => {
     const data = [
       {
-        "Day Number": 1,
+        "Day Number": "1-3",
         "Course Assignment": "Main Journey",
         "Title": "Centle Intro Video",
         "Type": "Video",
@@ -616,7 +616,7 @@ function ExcelUploadButton({ onUploaded, tasks, selectedCourseId }: { onUploaded
         "Est. Time": "5 min"
       },
       {
-        "Day Number": 1,
+        "Day Number": 5,
         "Course Assignment": "Main Journey",
         "Title": "Employee Handbook",
         "Type": "PDF",

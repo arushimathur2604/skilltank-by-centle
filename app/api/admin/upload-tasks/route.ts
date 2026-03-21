@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     const errors: string[] = [];
 
     for (const row of jsonData as any[]) {
-      const day = parseInt(row['Day Number']);
+      const dayRaw = row['Day Number']?.toString().trim();
       const courseNameRaw = row['Course Assignment']?.toString() || '';
       const courseName = courseNameRaw.trim().toLowerCase();
       const title = row['Title']?.toString().trim();
@@ -46,9 +46,34 @@ export async function POST(req: Request) {
       const content = row['Content/URL']?.toString().trim() || '';
       const estimatedTime = row['Est. Time']?.toString().trim() || '';
 
-      if (isNaN(day) || (!providedCourseId && !courseName) || !title) {
+      if (!dayRaw || (!providedCourseId && !courseName) || !title) {
         errors.push(`Invalid data in row: ${JSON.stringify(row)}`);
         continue;
+      }
+
+      const daysToCreate: number[] = [];
+      if (dayRaw.includes('-')) {
+        const parts = dayRaw.split('-');
+        if (parts.length !== 2) {
+          errors.push(`Invalid day format in row: ${JSON.stringify(row)}`);
+          continue;
+        }
+        const startDay = parseInt(parts[0].trim());
+        const endDay = parseInt(parts[1].trim());
+        if (isNaN(startDay) || isNaN(endDay) || startDay > endDay) {
+          errors.push(`Invalid day range in row (start must be <= end): ${JSON.stringify(row)}`);
+          continue;
+        }
+        for (let d = startDay; d <= endDay; d++) {
+          daysToCreate.push(d);
+        }
+      } else {
+        const singleDay = parseInt(dayRaw);
+        if (isNaN(singleDay)) {
+          errors.push(`Invalid day number in row: ${JSON.stringify(row)}`);
+          continue;
+        }
+        daysToCreate.push(singleDay);
       }
 
       const courseId = providedCourseId || courseMap.get(courseName);
@@ -57,32 +82,34 @@ export async function POST(req: Request) {
         continue;
       }
 
-      // Check for duplicate
-      const duplicate = await prisma.task.findFirst({
-        where: {
-          courseId,
-          day,
-          title
-        }
-      });
+      for (const day of daysToCreate) {
+        // Check for duplicate
+        const duplicate = await prisma.task.findFirst({
+          where: {
+            courseId,
+            day,
+            title
+          }
+        });
 
-      if (duplicate) {
-        skippedCount++;
-        continue;
+        if (duplicate) {
+          skippedCount++;
+          continue;
+        }
+
+        await prisma.task.create({
+          data: {
+            day,
+            title,
+            description,
+            type,
+            content,
+            estimatedTime,
+            courseId
+          }
+        });
+        createdCount++;
       }
-
-      await prisma.task.create({
-        data: {
-          day,
-          title,
-          description,
-          type,
-          content,
-          estimatedTime,
-          courseId
-        }
-      });
-      createdCount++;
     }
 
     return NextResponse.json({ 
